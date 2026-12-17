@@ -1,0 +1,1109 @@
+<!doctype html>
+<html lang="en"
+  ><head>
+    <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      name="description"
+      content="Explore sales, profitability and year-over-year changes by region and collection. Runs locally in your browser."
+    />
+    <title>Margin • Sales performance</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        --blue: #2144de;
+        --navy: #101d40;
+        --muted: #55617c;
+        --line: #dbe1ef;
+        --pale: #f1f5ff;
+        --green: #06724e;
+        --red: #a5351a;
+      }
+      body {
+        margin: 0;
+        color: var(--navy);
+        font:
+          15px/1.45 -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          Arial,
+          sans-serif;
+        background: #fafbfe;
+        font-variant-numeric: tabular-nums;
+      }
+      button,
+      select {
+        background: white;
+        color: inherit;
+        border: 1px solid #cfd7e9;
+        padding: 10px 15px;
+        border-radius: 8px;
+        line-height: 1.3;
+        font-family: inherit;
+        font-size: 14px;
+        font-weight: 550;
+        cursor: pointer;
+        max-width: 100%;
+      }
+      button:hover,
+      select:hover {
+        background: #f0f4ff;
+        border-color: var(--blue);
+      }
+      button:focus-visible,
+      select:focus-visible {
+        outline: 3px solid #ee935e;
+        outline-offset: 2px;
+      }
+      button:disabled {
+        cursor: default;
+        opacity: 0.5;
+      }
+      svg {
+        display: block;
+      }
+      .wrap {
+        max-width: 1470px;
+        margin: auto;
+        padding: 0 4.6%;
+      }
+      header {
+        background: white;
+        border-bottom: 1px solid var(--line);
+      }
+      .row,
+      .gap,
+      header .wrap,
+      .brand {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      .gap,
+      .brand {
+        justify-content: flex-start;
+      }
+      header .wrap {
+        padding-top: 18px;
+        padding-bottom: 18px;
+      }
+      .brand {
+        font-size: 27px;
+        letter-spacing: -1.5px;
+        font-weight: 750;
+        gap: 8px;
+      }
+      small,
+      .small {
+        font-size: 13px;
+        color: var(--muted);
+      }
+      .source {
+        padding: 3px 10px;
+        border-radius: 30px;
+        color: #344f98;
+        background: #edf2ff;
+        font-size: 12px;
+        font-weight: 600;
+      }
+      .primary {
+        background: var(--blue);
+        color: white;
+        border-color: var(--blue);
+      }
+      .primary:hover {
+        background: #1232ac;
+      }
+      .iconbtn {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+      h1 {
+        font-weight: 500;
+        font-family: Georgia, serif;
+        letter-spacing: -2px;
+        font-size: clamp(36px, 4vw, 54px);
+        line-height: 1.1;
+      }
+      .intro {
+        margin: 32px 0 23px;
+      }
+      #range {
+        margin-top: 8px;
+        font-size: 14px;
+        color: var(--muted);
+      }
+      .label {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        font-size: 12px;
+        color: var(--muted);
+        font-weight: 500;
+      }
+      select {
+        color: var(--navy);
+      }
+      .metrics {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 16px;
+      }
+      .metrics button {
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        text-align: left;
+        padding: 19px 23px;
+        font-size: 15px;
+        font-weight: 500;
+        min-width: 0;
+      }
+      .metrics button[aria-pressed="true"] {
+        background: var(--blue);
+        border-color: var(--blue);
+        color: white;
+      }
+      .metrics strong {
+        display: block;
+        font-size: clamp(24px, 2.95vw, 40px);
+        font-weight: 550;
+        letter-spacing: -1.6px;
+        margin: 6px 0 9px;
+        overflow-wrap: anywhere;
+      }
+      .metrics small {
+        font-weight: 400;
+      }
+      .metrics [aria-pressed="true"] small {
+        color: #d7dfff;
+      }
+      .metrics svg {
+        width: 31%;
+        height: 40px;
+      }
+      .change {
+        color: var(--green);
+        font-weight: 600;
+        font-size: 14px;
+      }
+      .down {
+        color: var(--red);
+      }
+      .neutral {
+        color: var(--muted);
+      }
+      [aria-pressed="true"] .change {
+        color: #fff;
+      }
+      .board {
+        display: grid;
+        grid-template-columns: 1.95fr 1fr;
+        gap: 16px;
+        margin: 16px 0;
+      }
+      article {
+        background: white;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 22px 24px;
+        min-width: 0;
+      }
+      h2 {
+        font-size: 20px;
+        line-height: 1.3;
+        letter-spacing: -0.6px;
+        font-weight: 620;
+      }
+      .key {
+        display: inline-block;
+        vertical-align: middle;
+        border-top: 3px solid var(--blue);
+        width: 20px;
+        margin-right: 6px;
+      }
+      .dashed {
+        border-top: 2px dashed #8798bd;
+        margin-left: 12px;
+      }
+      .chart {
+        position: relative;
+        margin-top: 14px;
+      }
+      #plot {
+        width: 100%;
+        height: 255px;
+      }
+      #markers {
+        overflow: hidden;
+        position: absolute;
+        inset: 0;
+        display: flex;
+      }
+      #markers button {
+        border: 0;
+        background: transparent;
+        flex: 1;
+        padding: 0;
+        border-radius: 0;
+      }
+      #markers button:hover {
+        background: #3050d008;
+      }
+      #markers button:focus-visible {
+        outline-offset: -3px;
+      }
+      #tip {
+        position: absolute;
+        background: var(--navy);
+        color: #fff;
+        font-size: 13px;
+        padding: 9px 13px;
+        border-radius: 7px;
+        top: 0;
+        pointer-events: none;
+        z-index: 1;
+        max-width: 90%;
+      }
+      #insight {
+        font-size: 14px;
+        line-height: 1.5;
+        color: #354466;
+        background: var(--pale);
+        padding: 12px 15px;
+        border-radius: 8px;
+      }
+      #insight b {
+        color: var(--blue);
+      }
+      #groups {
+        margin-top: 13px;
+        max-height: 310px;
+        overflow: auto;
+      }
+      #groups button {
+        display: block;
+        width: 100%;
+        padding: 13px 2px;
+        background: none;
+        border: none;
+        text-align: left;
+        font-size: 15px;
+        border-radius: 0;
+      }
+      #groups button:hover,
+      #groups button[aria-pressed="true"] {
+        color: var(--blue);
+        background: var(--pale);
+      }
+      #groups .row {
+        gap: 4px;
+      }
+      .value {
+        font-weight: 600;
+        overflow-wrap: anywhere;
+      }
+      .track {
+        background: #eff2fa;
+        border-radius: 3px;
+        height: 9px;
+        display: block;
+        overflow: hidden;
+        margin-top: 10px;
+      }
+      .fill {
+        display: block;
+        height: 100%;
+        border-radius: 3px;
+        background: var(--blue);
+      }
+      #breakdown p {
+        margin-top: 7px;
+      }
+      #clear {
+        border: 0;
+        padding: 4px 7px;
+        color: var(--blue);
+      }
+      .tablewrap {
+        overflow: auto;
+        margin-top: 16px;
+        max-height: 460px;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 14px;
+        white-space: nowrap;
+      }
+      th,
+      td {
+        text-align: right;
+        padding: 13px 12px;
+        border-bottom: 1px solid var(--line);
+      }
+      th {
+        text-align: right;
+        position: sticky;
+        top: 0;
+        background: #f4f6fc;
+        color: var(--muted);
+        font-size: 13px;
+        font-weight: 550;
+      }
+      td:first-child,
+      th:first-child {
+        text-align: left;
+      }
+      tbody tr:hover {
+        background: var(--pale);
+      }
+      #message {
+        padding: 10px 15px;
+        overflow-wrap: anywhere;
+        background: #ffede7;
+        color: var(--red);
+        margin-top: 16px;
+      }
+      footer {
+        padding: 24px 0 38px;
+        font-size: 13px;
+        color: var(--muted);
+      }
+      details {
+        margin: 16px 0;
+      }
+      summary {
+        cursor: pointer;
+        font-weight: 600;
+      }
+      details p {
+        margin-top: 8px;
+        max-width: 820px;
+      }
+      pre {
+        overflow: auto;
+      }
+      dialog {
+        max-width: min(480px, 93vw);
+        padding: 26px;
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        color: inherit;
+      }
+      dialog::backdrop {
+        background: #08153466;
+      }
+      dialog p {
+        margin: 14px 0;
+      }
+      dialog pre {
+        background: var(--pale);
+        padding: 15px;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      @media (max-width: 990px) {
+        .board {
+          grid-template-columns: 1fr;
+        }
+        .metrics button {
+          padding: 15px;
+        }
+        .metrics svg {
+          display: none;
+        }
+        .metrics strong {
+          font-size: 3.3vw;
+        }
+        .metrics {
+          gap: 8px;
+        }
+        .intro {
+          gap: 16px;
+        }
+      }
+      @media (max-width: 650px) {
+        header .wrap {
+          padding: 12px 4%;
+        }
+        header .gap {
+          gap: 6px;
+        }
+        .brand {
+          font-size: 24px;
+        }
+        .intro {
+          margin: 20px 0 16px;
+        }
+        .intro .gap {
+          width: 100%;
+          gap: 7px;
+        }
+        .label {
+          flex: 1;
+          min-width: 0;
+        }
+        .metrics {
+          grid-template-columns: 1fr 1fr;
+        }
+        .metrics button {
+          padding: 14px 12px;
+          font-size: 14px;
+        }
+        .metrics button:first-child {
+          grid-column: 1/-1;
+        }
+        .metrics strong {
+          font-size: clamp(21px, 6vw, 31px);
+          letter-spacing: -1px;
+        }
+        .metrics button:first-child strong {
+          font-size: 33px;
+        }
+        .metrics button:first-child svg {
+          display: block;
+        }
+        .metrics .row {
+          gap: 3px;
+        }
+        .metrics small {
+          display: none;
+        }
+        article {
+          padding: 16px;
+        }
+        button,
+        select {
+          padding: 10px 9px;
+          font-size: 13px;
+        }
+        .wrap {
+          padding: 0 3.5%;
+        }
+        #plot {
+          height: 217px;
+        }
+        .board {
+          margin: 10px 0;
+          gap: 10px;
+        }
+        .chart {
+          margin-top: 8px;
+        }
+        .iconbtn svg {
+          display: none;
+        }
+        #tip {
+          font-size: 12px;
+        }
+        h2 {
+          font-size: 18px;
+        }
+      }
+    </style></head
+  >
+  <body>
+    <header
+      ><div class="wrap">
+        <div class="gap"
+          ><div class="brand"
+            ><svg width="35" height="32" viewBox="0 0 35 32" aria-hidden="true">
+              <path fill="#2144de" d="M1 29V14L9 6v23ZM13 29V21L21 13v16ZM25 29V9L33 1v28Z" /></svg
+            >Margin</div
+          ><span class="source" id="source">Synthetic data</span></div
+        >
+        <div class="gap">
+          <button id="reset">Reset demo</button>
+          <button id="open" class="iconbtn"
+            ><svg
+              width="16"
+              height="16"
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              aria-hidden="true"
+            >
+              <path d="M8 11V1m-5 5 5-5 5 5M1 10v4h14v-4" /></svg
+            >Import CSV</button
+          >
+          <button id="export" class="primary iconbtn"
+            ><svg
+              width="16"
+              height="16"
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              aria-hidden="true"
+            >
+              <path d="M8 1v10m-5-5 5 5 5-5M1 10v4h14v-4" /></svg
+            >Export CSV</button
+          >
+        </div></div
+      ></header
+    >
+    <main class="wrap">
+      <div id="message" role="alert" hidden></div>
+      <div class="intro row">
+        <div><h1>Sales performance</h1><p id="range"></p></div>
+        <div class="gap">
+          <label class="label">Region<select id="region"></select></label>
+          <label class="label"
+            >Period<select id="period"
+              ><option value="12">12 months</option
+              ><option value="6">6 months</option
+              ><option value="3">3 months</option></select
+            ></label
+          >
+          <label class="label">Ending<select id="end"></select></label> </div
+      ></div>
+      <div class="metrics" id="metrics" aria-label="Select a chart metric"></div>
+      <div class="board">
+        <article
+          ><div class="row"
+            ><h2 id="title"></h2
+            ><div class="small"
+              ><span class="key"></span>Selected period<span class="key dashed"></span>Prior year</div
+            ></div
+          >
+          <div class="chart"
+            ><svg id="plot" role="img" aria-label="Monthly trend, data in table below"></svg
+            ><div id="markers"></div><div id="tip" hidden></div
+          ></div>
+          <div id="insight"></div>
+        </article>
+        <article id="breakdown"
+          ><div class="row"><h2>Revenue by collection</h2><button id="clear" hidden>Show all</button></div>
+          <p class="small">Select a collection to filter the report.</p>
+          <div id="groups"></div> </article
+      ></div>
+      <article
+        ><div class="row"
+          ><h2>Monthly detail</h2><span class="small" id="summary" aria-live="polite"></span
+        ></div>
+        <div class="tablewrap"
+          ><table aria-label="Monthly sales"
+            ><thead
+              ><tr
+                ><th>Month</th><th>Revenue</th><th>Cost of goods</th><th>Gross profit</th
+                ><th>Gross margin</th><th>Prior year revenue</th><th>Revenue change</th></tr
+              ></thead
+            ><tbody id="body"></tbody></table
+        ></div>
+      </article>
+      <footer>
+        <details
+          ><summary>How the numbers work</summary>
+          <p
+            >Gross profit is revenue less cost of goods. Gross margin divides total gross profit by total
+            revenue. Percentage changes use the same months one year earlier, with a positive prior value
+            required. Margin changes use percentage points. A missing month or undefined ratio appears as a
+            dash. Totals include available rows only. Comparisons require records in every month of both
+            periods.</p
+          >
+          <p
+            >The collection ranking always covers the selected region and period. Hover, tap or focus the
+            chart for individual months. Export downloads the current selection and matching months from the
+            previous year.</p
+          >
+        </details>
+        Original AI-assisted demonstration • USD • Data stays in this tab. Reload to restore the synthetic
+        example.
+      </footer>
+    </main>
+    <dialog id="upload">
+      <h2>Import monthly sales</h2>
+      <p
+        >Choose a UTF-8 CSV file up to 2 MB. Use the five headers below. Each row adds to a monthly total.
+        Use unsigned USD amounts with up to two decimal places.</p
+      >
+      <pre>
+month,region,collection,revenue,cost
+2025-04,East,Home,12500,8700
+2026-04,East,Home,17200,9500</pre>
+      <p class="small">This replaces the current report in memory. No data is sent anywhere.</p>
+      <div class="row"
+        ><button id="cancel">Cancel</button><button id="sample">Get sample CSV</button
+        ><button id="choose" class="primary">Choose file</button></div
+      >
+      <input type="file" id="file" accept=".csv,text/csv" hidden />
+    </dialog>
+    <script>
+      "use strict";
+      const $ = (id) => document.getElementById(id);
+      const metrics = ["Revenue", "Gross profit", "Gross margin"];
+      const money = new Intl.NumberFormat("en-US", {
+        style: "currency",
+        currency: "USD",
+        maximumFractionDigits: 0,
+      });
+      const precise = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+      const monthName = new Intl.DateTimeFormat("en-US", {
+        month: "short",
+        year: "numeric",
+        timeZone: "UTC",
+      });
+      const label = (m) => monthName.format(Date.UTC(Math.floor(m / 12), m % 12));
+      const monthKey = (m) => Math.floor(m / 12) + "-" + String(1 + (m % 12)).padStart(2, "0");
+      const distinct = (list) => [...new Set(list)].sort();
+      const fmt = (n, k = 0, exact = false) =>
+        n === null ? "—" : k === 2 ? n.toFixed(1) + "%" : (exact ? precise : money).format(n / 100);
+      const difference = (a, b, k = 0) =>
+        a === null || b === null || (k !== 2 && b <= 0) ? null : k === 2 ? a - b : ((a - b) / b) * 100;
+      const change = (d, k = 0) =>
+        d === null ? "—" : (d >= 0.05 ? "+" : "") + d.toFixed(1) + (k === 2 ? " pp" : "%");
+      const tone = (d) => (d === null || d === 0 ? "neutral" : d < 0 ? "down" : "");
+      function createDemo() {
+        const result = [];
+        const season = [90, 114, 109, 142, 117, 135, 167, 148, 170, 183, 163, 207];
+        const previous = [86, 88, 114, 102, 107, 120, 113, 141, 130, 155, 159, 179];
+        for (let y = 0; y < 2; y++)
+          for (let i = 0; i < 12; i++) {
+            ["West", "East", "Central", "South"].forEach((region, r) => {
+              ["Seating", "Lighting", "Tables", "Storage", "Textiles"].forEach((collection, c) => {
+                const v = (y ? season : previous)[i] * [38, 29, 19, 14][r] * [36, 26, 18, 12, 8][c];
+                const revenue =
+                  100 *
+                  Math.round(
+                    v * (0.067 + 0.012 * Math.cos(i * 3 + c + r * 5 + y) + 0.015 * (y && c === 1)),
+                  );
+                const cost =
+                  100 *
+                  Math.round(
+                    (revenue * (0.54 + c * 0.033 + 0.029 * Math.sin(i * 2 + c) + 0.023 * y)) / 100,
+                  );
+                result.push({ month: (2024 + y) * 12 + i, region, collection, revenue, cost });
+              });
+            });
+          }
+        return result;
+      }
+      let rows = createDemo(),
+        selected = "",
+        metric = 0,
+        series = [],
+        prior = [];
+      function init(demo) {
+        $("source").textContent = demo ? "Synthetic data" : "Imported CSV";
+        $("message").hidden = true;
+        selected = "";
+        metric = 0;
+        $("period").value = "12";
+        $("region").replaceChildren(
+          new Option("All regions", ""),
+          ...distinct(rows.map((r) => r.region)).map((v) => new Option(v, v)),
+        );
+        $("end").replaceChildren(
+          ...distinct(rows.map((r) => r.month))
+            .sort((a, b) => b - a)
+            .map((m) => new Option(label(m), m)),
+        );
+        render();
+      }
+      function total(list) {
+        if (!list.length) return [null, null, null, null];
+        let revenue = 0,
+          cost = 0;
+        for (const r of list) {
+          revenue += r.revenue;
+          cost += r.cost;
+        }
+        return [revenue, revenue - cost, revenue ? (100 * (revenue - cost)) / revenue : null, cost];
+      }
+      function selectedRows() {
+        const n = Number($("period").value),
+          end = Number($("end").value);
+        return rows.filter(
+          (r) =>
+            (!$("region").value || r.region === $("region").value) &&
+            (!selected || r.collection === selected) &&
+            ((r.month <= end && r.month > end - n) || (r.month <= end - 12 && r.month > end - n - 12)),
+        );
+      }
+      function render() {
+        const n = Number($("period").value),
+          end = Number($("end").value);
+        const months = Array.from({ length: n }, (_, i) => end - n + 1 + i);
+        const regions = rows.filter((r) => !$("region").value || r.region === $("region").value);
+        const current = regions.filter((r) => r.month <= end && r.month > end - n);
+        const collections = new Map();
+        for (const r of current)
+          collections.set(r.collection, (collections.get(r.collection) || 0) + r.revenue);
+        if (!collections.has(selected)) selected = "";
+        const filtered = selectedRows();
+        $("export").disabled = !filtered.length;
+        const summarize = (m) => ({ month: m, values: total(filtered.filter((r) => r.month === m)) });
+        series = months.map(summarize);
+        prior = months.map((m) => summarize(m - 12));
+        const a = total(filtered.filter((r) => r.month > end - n)),
+          b = total(filtered.filter((r) => r.month <= end - 12));
+        const complete = [...series, ...prior].every((r) => r.values[0] !== null);
+        $("range").textContent =
+          label(months[0]) +
+          " – " +
+          label(end) +
+          "   /   " +
+          (selected || "All collections") +
+          (complete ? "" : "   /   Incomplete coverage");
+        $("summary").textContent = filtered.filter((r) => r.month > end - n).length + " source rows • USD";
+        $("metrics").replaceChildren();
+        metrics.forEach((name, k) => {
+          const btn = document.createElement("button"),
+            d = complete ? difference(a[k], b[k], k) : null;
+          btn.setAttribute("aria-pressed", String(k === metric));
+          btn.innerHTML =
+            '<div class="row"><span>' +
+            name +
+            '</span><span aria-hidden="true" style="width:16px;height:16px"><svg viewBox="0 0 16 16" style="width:16px;height:16px" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 13L13 3M4 3H13V12"/></svg></span></div><div class="row"><strong>' +
+            fmt(a[k], k) +
+            "</strong>" +
+            spark(k) +
+            '</div><div class="gap"><span class="change ' +
+            tone(d) +
+            '">' +
+            (d === null ? "No comparison" : change(d, k)) +
+            "</span>" +
+            (d === null ? "" : "<small>vs prior year</small>") +
+            "</div>";
+          btn.onclick = () => {
+            metric = k;
+            render();
+            $("metrics").children[k].focus({ preventScroll: true });
+          };
+          $("metrics").append(btn);
+        });
+        $("title").textContent = metrics[metric] + " trend";
+        $("groups").replaceChildren();
+        $("clear").hidden = !selected;
+        const allRevenue = total(current)[0];
+        const ordered = [...collections].sort((a, b) => b[1] - a[1]);
+        for (const [name, amount] of ordered) {
+          const btn = document.createElement("button");
+          btn.setAttribute("aria-pressed", String(name === selected));
+          btn.innerHTML =
+            '<span class="row"><span class="value"></span><span>' +
+            fmt(amount) +
+            " <small> · " +
+            fmt(allRevenue ? (amount / allRevenue) * 100 : null, 2) +
+            '</small></span></span><span class="track"><span class="fill" style="width:' +
+            (ordered[0][1] ? (amount / ordered[0][1]) * 100 : 0) +
+            '%"></span></span>';
+          btn.querySelector(".value").textContent = name;
+          btn.onclick = () => {
+            selected = selected === name ? "" : name;
+            render();
+            $("groups")
+              .querySelectorAll("button")
+              [ordered.findIndex((el) => el[0] === name)].focus({ preventScroll: true });
+          };
+          $("groups").append(btn);
+        }
+        if (!ordered.length) $("groups").textContent = "No records for this selection.";
+        const peaks = series
+          .filter((r) => r.values[metric] !== null)
+          .sort((a, b) => b.values[metric] - a.values[metric]);
+        const peak = peaks[0];
+        $("insight").innerHTML = peak
+          ? "<b>" +
+            label(peak.month) +
+            "</b> led the period with <b>" +
+            fmt(peak.values[metric], metric, true) +
+            "</b> in " +
+            metrics[metric].toLowerCase() +
+            "."
+          : "No values to plot. Change the period or region.";
+        $("body").innerHTML = series
+          .map((r, i) => {
+            let d = difference(r.values[0], prior[i].values[0]);
+            return (
+              "<tr><td>" +
+              label(r.month) +
+              "</td>" +
+              [0, 3, 1, 2].map((k) => "<td>" + fmt(r.values[k], k, true) + "</td>").join("") +
+              "<td>" +
+              fmt(prior[i].values[0], 0, true) +
+              '</td><td class="change ' +
+              tone(d) +
+              '">' +
+              change(d) +
+              "</td></tr>"
+            );
+          })
+          .reverse()
+          .join("");
+        draw();
+      }
+      function path(points, x, y, base) {
+        let result = "",
+          start = null,
+          last = null;
+        for (let i = 0; i <= points.length; i++) {
+          if (points[i] == null) {
+            if (start !== null && base !== undefined)
+              result += "L" + x(last) + " " + base + " L" + x(start) + " " + base + "Z";
+            start = null;
+          } else {
+            result += (start === null ? "M" : "L") + x(i) + " " + y(points[i]) + " ";
+            if (start === null) start = i;
+            last = i;
+          }
+        }
+        return result;
+      }
+      function spark(k) {
+        const points = series.map((r) => r.values[k]),
+          nums = points.filter((x) => x !== null);
+        const lo = Math.min(...nums),
+          hi = Math.max(...nums);
+        return (
+          '<svg viewBox="0 0 110 40" aria-hidden="true"><path d="' +
+          path(
+            points,
+            (i) => 3 + (104 * i) / (series.length - 1),
+            (v) => (hi === lo ? 20 : 36 - (32 * (v - lo)) / (hi - lo)),
+          ) +
+          '" fill="none" stroke="' +
+          (k === metric ? "white" : "#2144de") +
+          '" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.3"/></svg>'
+        );
+      }
+      function draw() {
+        const plot = $("plot"),
+          w = plot.clientWidth,
+          h = plot.clientHeight;
+        const pts = series.map((r) => r.values[metric]),
+          old = prior.map((r) => r.values[metric]);
+        const nums = [...pts, ...old].filter((v) => v !== null);
+        const lo = Math.min(0, ...nums),
+          hi = Math.max(0, ...nums),
+          step = (hi - lo || 1) / 4;
+        const unit = Math.pow(10, Math.floor(Math.log10(step)));
+        const delta = Math.ceil(step / unit) * unit;
+        const bottom = Math.floor(lo / delta) * delta,
+          top = Math.max(bottom + delta, Math.ceil(hi / delta) * delta);
+        const x0 = w < 480 ? 48 : 66,
+          x1 = w - 17,
+          dx = (x1 - x0) / (pts.length - 1);
+        const x = (i) => x0 + i * dx,
+          y = (v) => 14 + ((top - v) / (top - bottom)) * (h - 52);
+        const short = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 });
+        const tick = (v) => (metric === 2 ? short.format(v) + "%" : "$" + short.format(v / 100));
+        let html =
+          '<defs><linearGradient id="wash" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="#2144de" stop-opacity=".24"/><stop offset="100%" stop-color="#2144de" stop-opacity=".015"/></linearGradient></defs>';
+        for (let j = 0; j <= Math.round((top - bottom) / delta); j++) {
+          const v = bottom + j * delta;
+          html +=
+            '<path d="M' +
+            x0 +
+            " " +
+            y(v) +
+            "H" +
+            x1 +
+            '" stroke="#e0e6f1"/><text x="0" y="' +
+            (y(v) + 4) +
+            '" font-size="' +
+            (w < 480 ? 10.5 : 12) +
+            '" fill="#55617c">' +
+            tick(v) +
+            "</text>";
+        }
+        series.forEach((r, i) => {
+          const skip = Math.max(1, Math.ceil(33 / dx));
+          if (i % skip === 0)
+            html +=
+              '<text x="' +
+              x(i) +
+              '" y="' +
+              (h - 12) +
+              '" font-size="12" fill="#55617c" text-anchor="middle">' +
+              label(r.month).split(" ")[0] +
+              "</text>";
+        });
+        html += '<path d="' + path(pts, x, y, y(0)) + '" fill="url(#wash)"/>';
+        for (const data of [old, pts]) {
+          const now = data === pts,
+            color = now ? "#2144de" : "#8493b5";
+          html +=
+            '<path d="' +
+            path(data, x, y) +
+            '" fill="none" stroke="' +
+            color +
+            '" stroke-width="' +
+            (now ? 3 : 2) +
+            '" stroke-linejoin="round" stroke-dasharray="' +
+            (now ? "none" : "5 5") +
+            '"/>';
+          data.forEach((v, i) => {
+            if (v !== null)
+              html +=
+                '<circle cx="' +
+                x(i) +
+                '" cy="' +
+                y(v) +
+                '" r="' +
+                (now ? 4.4 : 2.7) +
+                '" fill="' +
+                color +
+                '" stroke="white" stroke-width="1.5"/>';
+          });
+        }
+        plot.innerHTML = html;
+        const markers = $("markers"),
+          tip = $("tip");
+        tip.hidden = true;
+        markers.replaceChildren();
+        series.forEach((r, i) => {
+          const btn = document.createElement("button");
+          const now = label(r.month) + " · " + fmt(pts[i], metric, true),
+            then = label(prior[i].month) + " · " + fmt(old[i], metric, true);
+          btn.setAttribute("aria-label", now + " vs " + then);
+          const left = i === 0 ? 0 : x(i) - dx / 2,
+            right = i === pts.length - 1 ? w : x(i) + dx / 2;
+          btn.style.cssText =
+            "position:absolute;top:0;bottom:0;left:" + left + "px;width:" + (right - left) + "px";
+          const show = () => {
+            tip.innerHTML = now + "<br>" + then;
+            tip.hidden = false;
+            tip.style.left = Math.max(0, Math.min(x(i) - tip.offsetWidth / 2, w - tip.offsetWidth)) + "px";
+          };
+          btn.onmouseenter = btn.onfocus = btn.onclick = show;
+          btn.onmouseleave = btn.onblur = () => (tip.hidden = true);
+          markers.append(btn);
+        });
+      }
+      const headers = "month,region,collection,revenue,cost";
+      function parse(text) {
+        const matrix = [];
+        let row = [],
+          field = "",
+          quoted = false,
+          closed = false;
+        text = text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
+        for (let i = 0; i <= text.length; i++) {
+          const c = text[i] ?? "\n";
+          if (quoted) {
+            if (c === '"') {
+              if (text[i + 1] === '"') {
+                field += '"';
+                i++;
+              } else {
+                quoted = false;
+                closed = true;
+              }
+            } else field += c;
+          } else if (c === "," || c === "\n") {
+            row.push(field.trim());
+            field = "";
+            closed = false;
+            if (row.length > 5) throw Error("Expected five fields in record " + (matrix.length + 1) + ".");
+            if (c === "\n") {
+              if (row.length > 1 || row[0]) matrix.push(row);
+              row = [];
+            }
+          } else if (c === '"' && !field && !closed) quoted = true;
+          else if (c === '"' || closed)
+            throw Error("Check CSV quoting in record " + (matrix.length + 1) + ".");
+          else field += c;
+        }
+        if (quoted) throw Error("A quoted field is missing its closing quote.");
+        if (matrix[0]?.length !== 5 || matrix.shift()?.join(",") !== headers)
+          throw Error("Expected headers in this order: " + headers);
+        if (!matrix.length || matrix.length > 20000) throw Error("Include 1 to 20,000 data records.");
+        const output = matrix.map((r, i) => {
+          const [date, region, collection, revenue, cost] = r;
+          if (r.length !== 5 || !/^20\d\d-(0[1-9]|1[0-2])$/.test(date))
+            throw Error("Record " + (i + 1) + " needs five fields and a month from 2000-01 to 2099-12.");
+          for (const name of [region, collection])
+            if (!name || name.length > 55 || /^[=+@-]|[\x00-\x1f\x7f]/.test(name))
+              throw Error("Check the region and collection labels in record " + (i + 1) + ".");
+          const cents = (value) => {
+            if (!/^\d{1,8}(\.\d{1,2})?$/.test(value))
+              throw Error(
+                "Check the unsigned USD amounts in record " +
+                  (i + 1) +
+                  ". Use up to eight whole digits and two decimals.",
+              );
+            const [usd, fraction = ""] = value.split(".");
+            return Number(usd) * 100 + Number(fraction.padEnd(2, "0"));
+          };
+          return {
+            month: Number(date.slice(0, 4)) * 12 + Number(date.slice(5)) - 1,
+            region,
+            collection,
+            revenue: cents(revenue),
+            cost: cents(cost),
+          };
+        });
+        if (
+          distinct(output.map((r) => r.collection)).length > 100 ||
+          distinct(output.map((r) => r.region)).length > 100
+        )
+          throw Error("Use at most 100 collections and 100 regions.");
+        return output;
+      }
+      function download(list, name) {
+        const quote = (s) => '"' + s.replaceAll('"', '""') + '"';
+        const csv = [
+          headers,
+          ...list.map((r) =>
+            [
+              monthKey(r.month),
+              quote(r.region),
+              quote(r.collection),
+              (r.revenue / 100).toFixed(2),
+              (r.cost / 100).toFixed(2),
+            ].join(","),
+          ),
+        ].join("\r\n");
+        const a = document.createElement("a");
+        a.download = name + ".csv";
+        a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      }
+      for (const key of ["region", "end", "period"]) $(key).onchange = render;
+      $("clear").onclick = () => {
+        selected = "";
+        render();
+      };
+      $("reset").onclick = () => {
+        rows = createDemo();
+        init(true);
+      };
+      $("open").onclick = () => $("upload").showModal();
+      $("choose").onclick = () => $("file").click();
+      $("sample").onclick = () => download(createDemo(), "margin-sample");
+      $("cancel").onclick = () => $("upload").close();
+      $("export").onclick = () => download(selectedRows(), "margin-selection");
+      $("file").onchange = async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        e.target.value = "";
+        $("upload").close();
+        try {
+          if (file.size > 2000000) throw Error("Choose a file up to 2 MB.");
+          const parsed = parse(new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer()));
+          rows = parsed;
+          init(false);
+        } catch (err) {
+          $("message").textContent = "Import failed. " + err.message;
+          $("message").hidden = false;
+        }
+      };
+      init(true);
+      new ResizeObserver(draw).observe($("plot"));
+    </script></body
+  ></html
+>
