@@ -89,6 +89,7 @@ def coverage_cases(page, header):
     page.select_option("#period", "3")
     assert page.is_visible("#coverage") and page.is_hidden("#driverTable")
     assert page.is_hidden("#signal")
+    assert page.is_disabled("#plannerOpen")
     assert "Selected: 2/3 months" in page.inner_text("#coverage")
     assert "Prior year: 3/3 months" in page.inner_text("#coverage")
     assert page.locator("#metrics").inner_text().count("No comparison") == 3
@@ -105,10 +106,34 @@ def coverage_cases(page, header):
     upload(page, header + "\n".join(records[2:]))
     page.wait_for_function("document.querySelector('#period').value==='12'")
     page.select_option("#period", "3")
+    assert page.is_enabled("#plannerOpen")
     assert "Prior year: 2/3 months" in page.inner_text("#coverage")
     assert "Jan 2024" in report(page)
     assert page.is_hidden("#driverTable")
     page.click("#reset")
+
+
+def check_planner(page):
+    page.click("#plannerOpen")
+    assert "Jan 2025" in page.inner_text("#planContext")
+    assert "$1,297,222.50" in page.inner_text("#planRows")
+    assert "$762,726.42" in page.inner_text("#planRows")
+    assert "+$46,817.08" in page.inner_text("#planDelta")
+    assert "$1,271,210.70" in page.inner_text("#thresholds")
+    page.click("#stress")
+    assert "more in sales needed" in page.inner_text("#thresholds")
+    page.click("#flat")
+    assert page.inner_text("#planDelta") == "$0.00 gross profit"
+    for field, invalid in [("salesRate","1e2"), ("costRate","-100.01"), ("targetRate","95.01"), ("salesRate","")]:
+        page.fill("#" + field, invalid)
+        assert page.is_visible("#planError") and page.is_hidden("#planResults")
+        page.click("#flat")
+    page.fill("#salesRate", "-100")
+    page.fill("#costRate", "-100")
+    assert "undefined at zero sales" in page.inner_text("#thresholds")
+    assert "$0.01 more" in page.inner_text("#thresholds")
+    page.click("#planClose")
+    assert "$1,235,450" in page.inner_text("#metrics")
 
 
 def check(page):
@@ -127,6 +152,7 @@ def check(page):
     assert page.inner_text("#drill") == "All collections"
     page.click("#drill")
     assert page.inner_text("#title") == "Revenue trend"
+    check_planner(page)
     demo = export(page)
     assert len(demo) == 480
     check_profit_bridge(page, demo, "2025")
@@ -140,6 +166,9 @@ def check(page):
     page.locator("#groups button").filter(has_text="Seating").click()
     chosen = export(page)
     assert len(chosen) == 6
+    page.click("#plannerOpen")
+    assert "West" in page.inner_text("#planContext") and "Seating" in page.inner_text("#planContext")
+    page.click("#planClose")
     check_profit_bridge(page, chosen, "2025")
     summary = report(page)
     assert "Region: West" in summary and "Collection: Seating" in summary
@@ -184,6 +213,13 @@ def check(page):
     upload(page, header + tiny)
     page.wait_for_selector("#source:text('Imported CSV')")
     assert values.nth(1).inner_text() == "-$0.12"
+    page.click("#plannerOpen")
+    page.fill("#salesRate", "-50")
+    page.fill("#costRate", "-50")
+    page.fill("#targetRate", "95")
+    assert "$242.40" in page.inner_text("#thresholds")
+    assert page.evaluate("document.getElementById('planner').scrollWidth <= document.getElementById('planner').clientWidth")
+    page.click("#planClose")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     page.click("#reset")
     for width in [390, 320, 768, 1024, 1400]:
@@ -198,4 +234,4 @@ if __name__ == "__main__":
         browser = pw.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH"))
         check(browser.new_context().new_page())
         browser.close()
-    print("PASS: profit reconciliation, comparison coverage, printable report, calculations, filters, selection export, CSV imports, failure recovery, responsive widths")
+    print("PASS: scenario validation and goals, profit reconciliation, comparison coverage, printable report, calculations, filters, selection export, CSV imports, failure recovery, responsive widths")

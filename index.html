@@ -595,6 +595,124 @@
           width: 100%;
         }
       }
+      #plannerOpen {
+        color: var(--blue);
+        background: var(--pale);
+        border-color: #bdccff;
+        align-self: end;
+      }
+      #plannerOpen:hover {
+        background: #e2eaff;
+      }
+      #planner {
+        width: min(650px, 95vw);
+        max-width: 95vw;
+        max-height: 94dvh;
+        padding: 26px;
+        overflow-wrap: anywhere;
+      }
+      #planner h2 {
+        font-family: Georgia, serif;
+        font-weight: 500;
+        font-size: 30px;
+      }
+      #planner p {
+        margin: 10px 0;
+      }
+      #planner .presets {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 7px;
+        margin: 16px 0;
+      }
+      .presets button {
+        font-size: 13px;
+        padding: 8px 11px;
+      }
+      #scenarioFields {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 10px;
+      }
+      #planner input {
+        background: #f7f9ff;
+        border: 1px solid #c2cde8;
+        border-radius: 7px;
+        color: var(--navy);
+        padding: 10px;
+        font-size: 17px;
+        width: 100%;
+        min-width: 0;
+      }
+      #planner input[aria-invalid="true"] {
+        border-color: var(--red);
+      }
+      #planError {
+        color: var(--red);
+      }
+      #planSummary {
+        padding: 14px 16px;
+        background: var(--pale);
+        margin-top: 18px;
+        border-radius: 10px;
+      }
+      #planDelta {
+        font-size: 24px;
+      }
+      #planSummary p {
+        margin: 4px 0;
+      }
+      #planTable td,
+      #planTable th {
+        padding: 11px 8px;
+      }
+      #thresholds {
+        font-size: 14px;
+        line-height: 1.6;
+      }
+      @media (max-width: 650px) {
+        #plannerOpen {
+          flex-basis: 100%;
+        }
+        #planner {
+          padding: 15px;
+        }
+        #planner h2 {
+          font-size: 24px;
+        }
+        #planner .presets {
+          margin: 10px 0;
+        }
+        .presets button {
+          font-size: 12px;
+          padding: 6px 8px;
+        }
+        #scenarioFields {
+          gap: 6px;
+        }
+        #scenarioFields label {
+          font-size: 12px;
+          justify-content: flex-end;
+        }
+        #planner input {
+          padding: 8px;
+          font-size: 16px;
+        }
+        #planTable table {
+          font-size: 12px;
+          white-space: normal;
+          table-layout: fixed;
+          overflow-wrap: anywhere;
+        }
+        #planTable td,
+        #planTable th {
+          padding: 8px 3px;
+          font-size: 12px;
+        }
+        #planTable th:first-child {
+          width: 24%;
+        }
+      }
     </style></head
   >
   <body>
@@ -653,13 +771,15 @@
               ><option value="3">3 months</option></select
             ></label
           >
-          <label class="label">Ending<select id="end"></select></label> </div
-      ></div>
+          <label class="label">Ending<select id="end"></select></label
+          ><button id="plannerOpen" aria-haspopup="dialog">Plan a scenario</button>
+        </div></div
+      >
       <aside id="coverage" role="status" hidden
         ><b id="coverageTitle"></b
         ><p
-          >Totals include available rows. Gaps and partial months are excluded from trend lines. Annual
-          changes are withheld until every month is covered.</p
+          >Totals include available rows. Gaps and partial months are excluded from trend lines. Period
+          changes require both windows. The planner needs a complete selected period.</p
         ><details
           ><summary>Inspect gaps</summary><p id="gaps"></p
           ><p
@@ -757,6 +877,42 @@ month,region,collection,revenue,cost
         ><button id="choose" class="primary">Choose file</button></div
       >
       <input type="file" id="file" accept=".csv,text/csv" hidden />
+    </dialog>
+    <dialog id="planner" aria-labelledby="plannerTitle">
+      <div class="row"
+        ><h2 id="plannerTitle">Scenario planner</h2><button id="planClose">Close</button></div
+      >
+      <p class="small" id="planContext"></p>
+      <div class="presets"
+        ><button id="growth">Sales growth</button><button id="stress">Cost pressure</button
+        ><button id="efficiency">Cost savings</button><button id="flat">Reset inputs</button></div
+      >
+      <div id="scenarioFields">
+        <label class="label"
+          >Sales change %<input id="salesRate" type="text" inputmode="decimal" maxlength="8" value="5"
+        /></label>
+        <label class="label"
+          >Cost change %<input id="costRate" type="text" inputmode="decimal" maxlength="8" value="2"
+        /></label>
+        <label class="label"
+          >Margin goal %<input id="targetRate" type="text" inputmode="decimal" maxlength="8" value="40"
+        /></label>
+      </div>
+      <p id="planError" role="alert" hidden></p>
+      <div id="planResults" aria-live="polite">
+        <div id="planSummary"><strong id="planDelta"></strong><p id="planNarrative"></p></div>
+        <div class="tablewrap" id="planTable"
+          ><table
+            ><thead
+              ><tr><th>Metric</th><th>Baseline</th><th>Scenario</th></tr></thead
+            ><tbody id="planRows"></tbody></table
+        ></div>
+        <p id="thresholds"></p>
+      </div>
+      <p class="small" id="assumptions"
+        >Adjust sales and total cost of goods independently for this period. Both round to cents. The goal
+        holds projected costs fixed. Excludes overhead and taxes. No source data changes.</p
+      >
     </dialog>
     <script>
       "use strict";
@@ -1101,6 +1257,79 @@ month,region,collection,revenue,cost
           "margin-summary-" + monthKey(series[series.length - 1].month) + ".html",
         );
       }
+      const fields = ["salesRate", "costRate", "targetRate"];
+      const presets = {
+        growth: [5, 2, 40],
+        stress: [-3, 8, 40],
+        efficiency: [0, -5, 40],
+        flat: [0, 0, 40],
+      };
+      let baseline = null;
+      function basisPoints(id) {
+        const raw = $(id).value.trim();
+        const value = Math.round(Number(raw) * 100);
+        const valid =
+          /^[+-]?(?:\d{1,3}(?:\.\d{1,2})?|\.\d{1,2})$/.test(raw) &&
+          (id === "targetRate" ? value >= 0 && value <= 9500 : Math.abs(value) <= 10000);
+        $(id).setAttribute("aria-invalid", String(!valid));
+        return valid ? value : null;
+      }
+      // Use basis points and integer cents. Round projected totals independently,
+      // then round the revenue required for the goal upward to the next cent.
+      function model(base, sales, cost, goal) {
+        const apply = (amount, rate) => Number((BigInt(amount) * BigInt(10000 + rate) + 5000n) / 10000n);
+        const revenue = apply(base[0], sales),
+          expenses = apply(base[3], cost);
+        const proposed = total([{ revenue, cost: expenses }]);
+        const divisor = BigInt(10000 - goal);
+        const minSales = Math.max(1, Number((BigInt(expenses) * 10000n + divisor - 1n) / divisor));
+        return { base, proposed, goal, sales, cost, minSales, impact: bridge(proposed, base) };
+      }
+      function computePlan() {
+        const rates = fields.map(basisPoints);
+        const invalid = rates.includes(null);
+        $("planResults").hidden = invalid;
+        $("planError").hidden = !invalid;
+        if (invalid) {
+          $("planError").textContent =
+            "Use −100 to 100 for each change and 0 to 95 for the margin goal, with up to two decimal places.";
+          return;
+        }
+        const plan = model(baseline, ...rates);
+        const { proposed, impact, goal, minSales } = plan;
+        $("planDelta").textContent = signedUSD(impact.change) + " gross profit";
+        $("planDelta").className = "change " + tone(impact.change);
+        $("planNarrative").textContent =
+          "Sales effect " + signedUSD(impact.revenue) + " · Cost effect " + signedUSD(impact.cost);
+        $("planRows").replaceChildren();
+        for (const k of [0, 3, 1, 2]) {
+          const row = $("planRows").insertRow();
+          for (const val of [
+            metrics[k] || "Cost of goods",
+            fmt(baseline[k], k, true),
+            fmt(proposed[k], k, true),
+          ])
+            row.insertCell().textContent = val;
+        }
+        const gap = minSales - proposed[0];
+        $("thresholds").textContent =
+          "Gross break-even sales: " +
+          exactUSD(proposed[3]) +
+          ". Sales needed for " +
+          goal / 100 +
+          "% margin: " +
+          exactUSD(minSales) +
+          ". " +
+          (gap > 0 ? exactUSD(gap) + " more in sales needed." : "Goal met.") +
+          (proposed[0] === 0 ? " Margin is undefined at zero sales." : "");
+      }
+      function setPreset(name) {
+        fields.forEach((id, i) => ($(id).value = presets[name][i]));
+        computePlan();
+      }
+      for (const name of Object.keys(presets)) $(name).onclick = () => setPreset(name);
+      for (const id of fields) $(id).oninput = computePlan;
+      $("planClose").onclick = () => $("planner").close();
       function render() {
         const n = Number($("period").value),
           end = Number($("end").value);
@@ -1122,6 +1351,22 @@ month,region,collection,revenue,cost
           b = total(previous);
         const complete = [...series, ...prior].every((r) => r.covered);
         setCoverage(complete);
+        $("plannerOpen").disabled = coveredCount(series) !== n;
+        $("plannerOpen").title = $("plannerOpen").disabled
+          ? "Requires complete coverage for the selected months"
+          : "Model this selection";
+        $("plannerOpen").onclick = () => {
+          baseline = a;
+          $("planContext").textContent =
+            span(series) +
+            " · " +
+            ($("region").value || "All regions") +
+            " · " +
+            (selected || "All collections") +
+            " · USD";
+          setPreset("growth");
+          $("planner").showModal();
+        };
         showInsight(now, previous, a, b, complete);
         renderDrivers(now, previous, a, b, complete);
         $("report").disabled = !filtered.length;
