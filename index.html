@@ -511,6 +511,55 @@
           font-size: 18px;
         }
       }
+      #coverage {
+        background: #fff5e5;
+        padding: 14px 18px;
+        color: #783e08;
+        border-left: 3px solid #cd721a;
+        margin: 0 0 16px;
+        overflow-wrap: anywhere;
+      }
+      #coverage details {
+        margin: 7px 0 0;
+      }
+      #coverage p,
+      #bridgeNote {
+        font-size: 14px;
+        margin-top: 6px;
+      }
+      #drivers {
+        margin-bottom: 16px;
+        overflow-wrap: anywhere;
+      }
+      #drivers tfoot {
+        font-weight: 650;
+        background: var(--pale);
+      }
+      #driverDelta {
+        font-size: 21px;
+      }
+      #bridgeNote {
+        color: #455474;
+      }
+      #range {
+        overflow-wrap: anywhere;
+      }
+      #driverRows td:first-child {
+        white-space: normal;
+        min-width: 130px;
+        overflow-wrap: anywhere;
+        max-width: 220px;
+      }
+      @media (max-width: 650px) {
+        header .wrap > .gap:last-child {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          width: 100%;
+        }
+        header button {
+          justify-content: center;
+        }
+      }
     </style></head
   >
   <body>
@@ -538,7 +587,7 @@
               <path d="M8 11V1m-5 5 5-5 5 5M1 10v4h14v-4" /></svg
             >Import CSV</button
           >
-          <button id="export" class="primary iconbtn"
+          <button id="export" class="iconbtn"
             ><svg
               width="16"
               height="16"
@@ -550,6 +599,8 @@
             >
               <path d="M8 1v10m-5-5 5 5 5-5M1 10v4h14v-4" /></svg
             >Export CSV</button
+          ><button id="report" class="primary" title="Download a printable HTML report"
+            >Save summary</button
           >
         </div></div
       ></header
@@ -569,7 +620,19 @@
           >
           <label class="label">Ending<select id="end"></select></label> </div
       ></div>
-      <div class="metrics" id="metrics" aria-label="Select a chart metric"></div>
+      <aside id="coverage" role="status" hidden
+        ><b id="coverageTitle"></b
+        ><p
+          >Totals include available rows. Gaps and partial months are excluded from trend lines. Annual
+          changes are withheld until every month is covered.</p
+        ><details
+          ><summary>Inspect gaps</summary><p id="gaps"></p
+          ><p
+            >Each region and collection pair seen in either window needs a row every month. Supply explicit
+            zeros only for confirmed zero activity.</p
+          ></details
+        ></aside
+      ><div class="metrics" id="metrics" aria-label="Select a chart metric"></div>
       <div class="board">
         <article
           ><div class="row"
@@ -589,6 +652,21 @@
           <p class="small">Select a collection to filter the report.</p>
           <div id="groups"></div> </article
       ></div>
+      <article id="drivers">
+        <div class="row"
+          ><h2>What changed gross profit?</h2><strong id="driverDelta" class="change"></strong
+        ></div>
+        <p id="bridgeNote"></p>
+        <div class="tablewrap" id="driverTable"
+          ><table aria-label="Gross profit change by collection"
+            ><thead
+              ><tr
+                ><th>Collection</th><th>Prior profit</th><th>Revenue change</th><th>Cost impact</th
+                ><th>Profit change</th><th>Current profit</th></tr
+              ></thead
+            ><tbody id="driverRows"></tbody><tfoot id="driverTotal"></tfoot></table
+        ></div>
+      </article>
       <article
         ><div class="row"
           ><h2>Monthly detail</h2><span class="small" id="summary" aria-live="polite"></span
@@ -616,7 +694,8 @@
           <p
             >The collection ranking always covers the selected region and period. Hover, tap or focus the
             chart for individual months. Export downloads the current selection and matching months from the
-            previous year.</p
+            previous year. Save summary downloads a printable HTML report with the selected filters,
+            coverage, totals and gross profit breakdown.</p
           >
         </details>
         Original AI-assisted demonstration • USD • Data stays in this tab. Reload to restore the synthetic
@@ -659,7 +738,11 @@ month,region,collection,revenue,cost
       const monthKey = (m) => Math.floor(m / 12) + "-" + String(1 + (m % 12)).padStart(2, "0");
       const distinct = (list) => [...new Set(list)].sort();
       const fmt = (n, k = 0, exact = false) =>
-        n === null ? "—" : k === 2 ? n.toFixed(1) + "%" : (exact ? precise : money).format(n / 100);
+        n === null
+          ? "—"
+          : k === 2
+            ? n.toFixed(1) + "%"
+            : (exact || (n !== 0 && Math.abs(n) < 100) ? precise : money).format(n / 100);
       const difference = (a, b, k = 0) =>
         a === null || b === null || (k !== 2 && b <= 0) ? null : k === 2 ? a - b : ((a - b) / b) * 100;
       const change = (d, k = 0) =>
@@ -732,6 +815,179 @@ month,region,collection,revenue,cost
             ((r.month <= end && r.month > end - n) || (r.month <= end - 12 && r.month > end - n - 12)),
         );
       }
+      const exactUSD = (value) => fmt(value, 0, true);
+      const signedUSD = (value) => (value > 0 ? "+" : "") + exactUSD(value);
+      const span = (data) => label(data[0].month) + " – " + label(data[data.length - 1].month);
+      const coveredCount = (data) => data.filter((month) => month.covered).length;
+      const trend = (point, k) => (point.covered ? point.values[k] : null);
+
+      // An absent pair could be a lost row or a genuine change in the catalogue.
+      // Never silently substitute zero for it.
+      function monthlySummary(filtered) {
+        const pair = (row) => JSON.stringify([row.region, row.collection]);
+        const expected = new Set(filtered.map(pair));
+        return (month) => {
+          const records = filtered.filter((row) => row.month === month);
+          const actual = new Set(records.map(pair));
+          const missing = expected.size - actual.size;
+          return { month, values: total(records), covered: !!records.length && !missing, missing };
+        };
+      }
+      function setCoverage(complete) {
+        const status = (data) => coveredCount(data) + "/" + data.length + " months";
+        const coverage = "Selected: " + status(series) + " · Prior year: " + status(prior);
+        $("coverage").hidden = complete;
+        $("coverageTitle").textContent = coverage;
+        $("gaps").textContent = [...series, ...prior]
+          .filter((m) => !m.covered)
+          .map(
+            (m) =>
+              label(m.month) +
+              (m.values[0] === null ? " (no records)" : " (" + m.missing + " missing pairs)"),
+          )
+          .join(" · ");
+      }
+      function bridge(now, previous) {
+        return {
+          prior: previous[1],
+          revenue: now[0] - previous[0],
+          cost: previous[3] - now[3],
+          change: now[1] - previous[1],
+          current: now[1],
+        };
+      }
+      function addBridgeRow(target, name, d) {
+        const row = target.insertRow();
+        row.insertCell().textContent = name;
+        row.insertCell().textContent = exactUSD(d.prior);
+        for (const key of ["revenue", "cost", "change"]) {
+          const cell = row.insertCell();
+          cell.textContent = signedUSD(d[key]);
+          if (key === "change") cell.className = "change " + tone(d[key]);
+        }
+        row.insertCell().textContent = exactUSD(d.current);
+      }
+      function renderDrivers(now, previous, a, b, complete) {
+        $("driverRows").replaceChildren();
+        $("driverTotal").replaceChildren();
+        $("driverTable").hidden = !complete;
+        $("driverDelta").hidden = !complete;
+        if (!complete) {
+          $("bridgeNote").textContent =
+            "The year-over-year breakdown needs complete coverage in both periods. Check the gaps above or narrow the filters.";
+          return;
+        }
+        const groups = distinct(now.map((r) => r.collection))
+          .map((name) => ({
+            name,
+            ...bridge(
+              total(now.filter((r) => r.collection === name)),
+              total(previous.filter((r) => r.collection === name)),
+            ),
+          }))
+          .sort((x, y) => Math.abs(y.change) - Math.abs(x.change));
+        const overall = bridge(a, b);
+        $("driverDelta").textContent = signedUSD(overall.change) + " vs prior year";
+        $("driverDelta").className = "change " + tone(overall.change);
+        const top = groups[0];
+        $("bridgeNote").textContent =
+          (overall.change === 0 && top.change === 0
+            ? "Profit was unchanged in every collection."
+            : top.name + " had the largest movement (" + signedUSD(top.change) + ").") +
+          " Revenue change plus cost impact equals profit change. Higher costs reduce profit.";
+        for (const g of groups) addBridgeRow($("driverRows"), g.name, g);
+        addBridgeRow($("driverTotal"), "Total", overall);
+      }
+      function saveReport(a, b, complete, currentCount, previousCount) {
+        // Keep all user-provided text in text nodes. Include no scripts or external resources.
+        const doc = document.implementation.createHTMLDocument("Margin • Sales performance");
+        const add = (tag, text, parent = doc.body) => {
+          const node = doc.createElement(tag);
+          node.textContent = text;
+          parent.append(node);
+          return node;
+        };
+        const charset = doc.createElement("meta");
+        charset.setAttribute("charset", "utf-8");
+        doc.head.prepend(charset);
+        const meta = doc.createElement("meta");
+        meta.name = "viewport";
+        meta.content = "width=device-width, initial-scale=1";
+        doc.head.append(meta);
+        add(
+          "style",
+          `
+    body{max-width:1050px;margin:4% auto;padding:0 4%;color:#101d40;font:16px/1.5 system-ui,sans-serif;overflow-wrap:anywhere}
+    h1{font:42px Georgia,serif}h2{font-size:21px;margin:30px 0 10px}p{margin:8px 0}strong{color:#2144de}
+    section,.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
+    th,td{text-align:right;padding:9px;border-bottom:1px solid #dee3ef}tr>*:first-child{text-align:left;max-width:200px;white-space:normal}
+    thead,tfoot{background:#edf2ff;font-weight:bold}.down{color:#9f2d14}
+    @media print{body{margin:0;padding:0;font-size:11pt}h2{break-after:avoid}table{font-size:9pt;white-space:normal}tr{break-inside:avoid}th,td{padding:4px}section,.tablewrap{overflow:visible}}
+  `,
+          doc.head,
+        );
+        add("strong", "Margin   /   " + $("source").textContent + "   /   USD");
+        add("h1", "Sales performance");
+        add(
+          "p",
+          "Region: " +
+            ($("region").value || "All regions") +
+            " · Collection: " +
+            (selected || "All collections"),
+        );
+        add(
+          "p",
+          "Selected: " +
+            span(series) +
+            " (" +
+            currentCount +
+            " rows) · Prior year: " +
+            span(prior) +
+            " (" +
+            previousCount +
+            " rows)",
+        );
+        add("p", $("coverageTitle").textContent);
+        if (!complete) {
+          add("strong", "Incomplete coverage. Totals include available rows only. Comparisons withheld.");
+          add("p", $("gaps").textContent);
+        }
+        add("h2", "Period totals");
+        const table = add("table", "", add("section", ""));
+        const head = table.createTHead().insertRow();
+        for (const h of ["Metric", "Selected", "Prior year", "Change"]) add("th", h, head);
+        const body = table.createTBody();
+        for (const k of [0, 3, 1, 2]) {
+          const row = body.insertRow();
+          for (const v of [
+            metrics[k] || "Cost of goods",
+            fmt(a[k], k, true),
+            fmt(b[k], k, true),
+            complete ? change(difference(a[k], b[k], k), k) : "—",
+          ])
+            row.insertCell().textContent = v;
+        }
+        if (complete) doc.body.append($("drivers").cloneNode(true));
+        add(
+          "p",
+          "Gross margin divides gross profit by revenue. Changes in margin use percentage points. Growth rates require a positive prior value. A dash indicates an unavailable comparison or value.",
+        );
+        add(
+          "p",
+          "Coverage requires a record each month for every region and collection pair observed in either period. A complete month may still contain partial transactions.",
+        );
+        add(
+          "p",
+          "Generated " +
+            new Date().toISOString().slice(0, 10) +
+            " UTC · Margin · AI-assisted reporting demo",
+        );
+        saveBlob(
+          "<!doctype html>" + doc.documentElement.outerHTML,
+          "text/html",
+          "margin-summary-" + monthKey(series[series.length - 1].month) + ".html",
+        );
+      }
       function render() {
         const n = Number($("period").value),
           end = Number($("end").value);
@@ -744,12 +1000,18 @@ month,region,collection,revenue,cost
         if (!collections.has(selected)) selected = "";
         const filtered = selectedRows();
         $("export").disabled = !filtered.length;
-        const summarize = (m) => ({ month: m, values: total(filtered.filter((r) => r.month === m)) });
+        const summarize = monthlySummary(filtered);
         series = months.map(summarize);
         prior = months.map((m) => summarize(m - 12));
-        const a = total(filtered.filter((r) => r.month > end - n)),
-          b = total(filtered.filter((r) => r.month <= end - 12));
-        const complete = [...series, ...prior].every((r) => r.values[0] !== null);
+        const now = filtered.filter((r) => r.month > end - n),
+          previous = filtered.filter((r) => r.month <= end - 12);
+        const a = total(now),
+          b = total(previous);
+        const complete = [...series, ...prior].every((r) => r.covered);
+        setCoverage(complete);
+        renderDrivers(now, previous, a, b, complete);
+        $("report").disabled = !filtered.length;
+        $("report").onclick = () => saveReport(a, b, complete, now.length, previous.length);
         $("range").textContent =
           label(months[0]) +
           " – " +
@@ -769,7 +1031,7 @@ month,region,collection,revenue,cost
             '</span><span aria-hidden="true" style="width:16px;height:16px"><svg viewBox="0 0 16 16" style="width:16px;height:16px" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 13L13 3M4 3H13V12"/></svg></span></div><div class="row"><strong>' +
             fmt(a[k], k) +
             "</strong>" +
-            spark(k) +
+            (coveredCount(series) === n ? spark(k) : "") +
             '</div><div class="gap"><span class="change ' +
             tone(d) +
             '">' +
@@ -784,7 +1046,7 @@ month,region,collection,revenue,cost
           };
           $("metrics").append(btn);
         });
-        $("title").textContent = metrics[metric] + " trend";
+        $("title").textContent = metrics[metric] + (complete ? " trend" : " · full months only");
         $("groups").replaceChildren();
         $("clear").hidden = !selected;
         const allRevenue = total(current)[0];
@@ -812,13 +1074,13 @@ month,region,collection,revenue,cost
         }
         if (!ordered.length) $("groups").textContent = "No records for this selection.";
         const peaks = series
-          .filter((r) => r.values[metric] !== null)
+          .filter((r) => trend(r, metric) !== null)
           .sort((a, b) => b.values[metric] - a.values[metric]);
         const peak = peaks[0];
         $("insight").innerHTML = peak
           ? "<b>" +
             label(peak.month) +
-            "</b> led the period with <b>" +
+            (complete ? "</b> led the period with <b>" : "</b> led the fully covered months with <b>") +
             fmt(peak.values[metric], metric, true) +
             "</b> in " +
             metrics[metric].toLowerCase() +
@@ -826,14 +1088,16 @@ month,region,collection,revenue,cost
           : "No values to plot. Change the period or region.";
         $("body").innerHTML = series
           .map((r, i) => {
-            let d = difference(r.values[0], prior[i].values[0]);
+            let d = difference(trend(r, 0), trend(prior[i], 0));
             return (
               "<tr><td>" +
               label(r.month) +
+              (!r.covered && r.values[0] !== null ? " (partial)" : "") +
               "</td>" +
               [0, 3, 1, 2].map((k) => "<td>" + fmt(r.values[k], k, true) + "</td>").join("") +
               "<td>" +
               fmt(prior[i].values[0], 0, true) +
+              (!prior[i].covered && prior[i].values[0] !== null ? " (partial)" : "") +
               '</td><td class="change ' +
               tone(d) +
               '">' +
@@ -883,8 +1147,8 @@ month,region,collection,revenue,cost
         const plot = $("plot"),
           w = plot.clientWidth,
           h = plot.clientHeight;
-        const pts = series.map((r) => r.values[metric]),
-          old = prior.map((r) => r.values[metric]);
+        const pts = series.map((r) => trend(r, metric)),
+          old = prior.map((r) => trend(r, metric));
         const nums = [...pts, ...old].filter((v) => v !== null);
         const lo = Math.min(0, ...nums),
           hi = Math.max(0, ...nums),
@@ -1067,9 +1331,12 @@ month,region,collection,revenue,cost
             ].join(","),
           ),
         ].join("\r\n");
+        saveBlob(csv, "text/csv", name + ".csv");
+      }
+      function saveBlob(content, type, filename) {
         const a = document.createElement("a");
-        a.download = name + ".csv";
-        a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+        a.download = filename;
+        a.href = URL.createObjectURL(new Blob([content], { type: type + ";charset=utf-8" }));
         a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 2000);
       }
