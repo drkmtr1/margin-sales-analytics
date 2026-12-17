@@ -88,6 +88,7 @@ def coverage_cases(page, header):
     page.wait_for_function("document.querySelector('#period').value==='12'")
     page.select_option("#period", "3")
     assert page.is_visible("#coverage") and page.is_hidden("#driverTable")
+    assert page.is_hidden("#signal")
     assert "Selected: 2/3 months" in page.inner_text("#coverage")
     assert "Prior year: 3/3 months" in page.inner_text("#coverage")
     assert page.locator("#metrics").inner_text().count("No comparison") == 3
@@ -117,6 +118,15 @@ def check(page):
     page.set_default_timeout(4000)
     values = page.locator("#metrics strong")
     assert values.all_text_contents() == ["$1,235,450", "$487,679", "39.5%"]
+    assert "Sales rose 23.3%" in page.inner_text("#headline")
+    assert "fell 2.3 points" in page.inner_text("#explanation")
+    focus = page.inner_text("#drill").removeprefix("Explore ")
+    page.click("#drill")
+    assert page.inner_text("#title") == "Gross margin trend"
+    assert {r["collection"] for r in export(page)} == {focus}
+    assert page.inner_text("#drill") == "All collections"
+    page.click("#drill")
+    assert page.inner_text("#title") == "Revenue trend"
     demo = export(page)
     assert len(demo) == 480
     check_profit_bridge(page, demo, "2025")

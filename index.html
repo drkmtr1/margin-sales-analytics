@@ -560,6 +560,41 @@
           justify-content: center;
         }
       }
+      #signal {
+        margin-top: 16px;
+        background: #edf2ff;
+        border: 1px solid #dae3ff;
+        border-radius: 12px;
+        padding: 15px 21px;
+        gap: 10px;
+      }
+      #signal > div {
+        flex: 1 1 320px;
+        overflow-wrap: anywhere;
+      }
+      #signal strong {
+        font-size: 17px;
+        letter-spacing: -0.3px;
+      }
+      #signal p {
+        color: #3e5074;
+        font-size: 14px;
+        margin-top: 3px;
+      }
+      #drill {
+        color: var(--blue);
+        border-color: #c8d5ff;
+        overflow-wrap: anywhere;
+      }
+      @media (max-width: 650px) {
+        #signal {
+          margin-top: 10px;
+          padding: 13px 15px;
+        }
+        #signal button {
+          width: 100%;
+        }
+      }
     </style></head
   >
   <body>
@@ -633,6 +668,10 @@
           ></details
         ></aside
       ><div class="metrics" id="metrics" aria-label="Select a chart metric"></div>
+      <section class="row" id="signal" hidden
+        ><div aria-live="polite"><strong id="headline"></strong><p id="explanation"></p></div
+        ><button id="drill"></button
+      ></section>
       <div class="board">
         <article
           ><div class="row"
@@ -867,6 +906,80 @@ month,region,collection,revenue,cost
         }
         row.insertCell().textContent = exactUSD(d.current);
       }
+      let previousMetric = null;
+      function showInsight(now, previous, a, b, complete) {
+        const ready = complete && a[0] > 0 && b[0] > 0;
+        $("signal").hidden = !ready && !selected;
+        $("drill").hidden = false;
+        if (!selected) previousMetric = null;
+        const goBack = () => {
+          selected = "";
+          metric = previousMetric ?? metric;
+          render();
+          if (!$("signal").hidden) $("drill").focus({ preventScroll: true });
+        };
+        $("drill").textContent = "All collections";
+        $("drill").onclick = goBack;
+        if (!ready) {
+          $("headline").textContent = selected;
+          $("explanation").textContent =
+            "A margin comparison needs full coverage and positive sales in each period.";
+          return;
+        }
+        const move = (key, num, den) =>
+          key +
+          " " +
+          (num === den
+            ? "held steady"
+            : (num > den ? "rose " : "fell ") +
+              (den > 0
+                ? ((Math.abs(num - den) / den) * 100).toFixed(1) + "%"
+                : exactUSD(Math.abs(num - den))));
+        $("headline").textContent =
+          (selected ? selected + " · " : "") +
+          move("Sales", a[0], b[0]) +
+          " and " +
+          move("costs", a[3], b[3]) +
+          ".";
+        const direction = Math.sign(a[2] - b[2]);
+        const marginChange = (a[2] - b[2]).toFixed(1);
+        const sentence =
+          "Gross margin " +
+          (Math.abs(Number(marginChange)) === 0
+            ? "was stable to one decimal place"
+            : (direction < 0 ? "fell " : "rose ") + Math.abs(Number(marginChange)).toFixed(1) + " points") +
+          ".";
+        $("explanation").textContent =
+          sentence + " " + fmt(b[2], 2) + " last year, " + fmt(a[2], 2) + " now.";
+        if (selected) return;
+        const ranked = distinct(now.map((r) => r.collection))
+          .map((name) => {
+            const x = total(now.filter((r) => r.collection === name)),
+              y = total(previous.filter((r) => r.collection === name));
+            return { name, gap: x[0] > 0 && y[0] > 0 ? Math.round(x[1] - (x[0] * y[2]) / 100) : 0 };
+          })
+          .filter((x) => x.gap * direction > 0)
+          .sort((x, y) => Math.abs(y.gap) - Math.abs(x.gap));
+        $("drill").hidden = !ranked.length;
+        if (!ranked.length) return;
+        const top = ranked[0];
+        $("explanation").textContent =
+          sentence +
+          " " +
+          top.name +
+          " earned " +
+          exactUSD(Math.abs(top.gap)) +
+          (top.gap < 0 ? " less" : " more") +
+          " gross profit than at its prior margin on current sales.";
+        $("drill").textContent = "Explore " + top.name;
+        $("drill").onclick = () => {
+          previousMetric = metric;
+          selected = top.name;
+          metric = 2;
+          render();
+          $("drill").focus({ preventScroll: true });
+        };
+      }
       function renderDrivers(now, previous, a, b, complete) {
         $("driverRows").replaceChildren();
         $("driverTotal").replaceChildren();
@@ -1009,6 +1122,7 @@ month,region,collection,revenue,cost
           b = total(previous);
         const complete = [...series, ...prior].every((r) => r.covered);
         setCoverage(complete);
+        showInsight(now, previous, a, b, complete);
         renderDrivers(now, previous, a, b, complete);
         $("report").disabled = !filtered.length;
         $("report").onclick = () => saveReport(a, b, complete, now.length, previous.length);
@@ -1064,6 +1178,7 @@ month,region,collection,revenue,cost
             '%"></span></span>';
           btn.querySelector(".value").textContent = name;
           btn.onclick = () => {
+            previousMetric = null;
             selected = selected === name ? "" : name;
             render();
             $("groups")
@@ -1342,6 +1457,7 @@ month,region,collection,revenue,cost
       }
       for (const key of ["region", "end", "period"]) $(key).onchange = render;
       $("clear").onclick = () => {
+        metric = previousMetric ?? metric;
         selected = "";
         render();
       };
