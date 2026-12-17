@@ -21,9 +21,9 @@ def export(page):
     return list(csv.DictReader(io.StringIO(capture.value.path().read_text(encoding="utf-8"))))
 
 
-def report(page):
+def report(page, action="#report"):
     with page.expect_download() as capture:
-        page.click("#report")
+        page.click(action)
     assert capture.value.suggested_filename.endswith(".html")
     doc = page.context.new_page()
     doc.set_viewport_size({"width": 390, "height": 844})
@@ -81,6 +81,11 @@ def coverage_cases(page, header):
     check_profit_bridge(page, export(page), "2025")
     summary = report(page)
     assert "<img src=x>" in summary and "-$4.62" in summary
+    page.locator("#groups button").filter(has_text="<img src=x>").click()
+    page.click("#plannerOpen")
+    handoff=report(page, "#savePlan")
+    assert "<img src=x>" in handoff and "3 source rows" in handoff and "Imported CSV" in handoff
+    page.click("#planClose")
     assert "3/3 months" in summary and "Imported CSV" in summary
 
     # February has a row in both years but one current collection is missing.
@@ -120,18 +125,30 @@ def check_planner(page):
     assert "$762,726.42" in page.inner_text("#planRows")
     assert "+$46,817.08" in page.inner_text("#planDelta")
     assert "$1,271,210.70" in page.inner_text("#thresholds")
+    handoff=report(page, "#savePlan")
+    assert "Sales +5.00%" in handoff and "Cost of goods +2.00%" in handoff
+    assert "240 source rows" in handoff and "12/12 months covered" in handoff
+    assert "Synthetic data" in handoff and "Margin goal 40%" in handoff
+    assert "Baseline gross profit $487,679.00" in handoff
+    assert "Revenue effect +$61,772.50" in handoff
+    assert "Cost effect -$14,955.42" in handoff
+    assert "Proposed gross profit $534,496.08" in handoff
+    assert "+$46,817.08" in handoff and "Goal met" in handoff
     page.click("#stress")
     assert "more in sales needed" in page.inner_text("#thresholds")
+    assert "more in sales needed" in report(page,"#savePlan")
     page.click("#flat")
     assert page.inner_text("#planDelta") == "$0.00 gross profit"
     for field, invalid in [("salesRate","1e2"), ("costRate","-100.01"), ("targetRate","95.01"), ("salesRate","")]:
         page.fill("#" + field, invalid)
         assert page.is_visible("#planError") and page.is_hidden("#planResults")
+        assert page.is_disabled("#savePlan")
         page.click("#flat")
     page.fill("#salesRate", "-100")
     page.fill("#costRate", "-100")
     assert "undefined at zero sales" in page.inner_text("#thresholds")
     assert "$0.01 more" in page.inner_text("#thresholds")
+    assert "$0.01 more" in report(page,"#savePlan")
     page.click("#planClose")
     assert "$1,235,450" in page.inner_text("#metrics")
 
@@ -234,4 +251,4 @@ if __name__ == "__main__":
         browser = pw.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH"))
         check(browser.new_context().new_page())
         browser.close()
-    print("PASS: scenario validation and goals, profit reconciliation, comparison coverage, printable report, calculations, filters, selection export, CSV imports, failure recovery, responsive widths")
+    print("PASS: scenario handoff, scenario validation and goals, profit reconciliation, comparison coverage, printable report, calculations, filters, selection export, CSV imports, failure recovery, responsive widths")

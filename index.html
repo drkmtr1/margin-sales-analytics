@@ -913,6 +913,10 @@ month,region,collection,revenue,cost
         >Adjust sales and total cost of goods independently for this period. Both round to cents. The goal
         holds projected costs fixed. Excludes overhead and taxes. No source data changes.</p
       >
+      <div class="row"
+        ><span class="small">Printable HTML · includes filter names</span
+        ><button class="primary" id="savePlan">Save scenario</button></div
+      >
     </dialog>
     <script>
       "use strict";
@@ -1010,7 +1014,13 @@ month,region,collection,revenue,cost
             ((r.month <= end && r.month > end - n) || (r.month <= end - 12 && r.month > end - n - 12)),
         );
       }
-      const exactUSD = (value) => fmt(value, 0, true);
+      const exactUSD = (value) =>
+        Math.abs(value) > 1e15
+          ? (value < 0 ? "-" : "") +
+            money.format(BigInt(Math.abs(value)) / 100n) +
+            "." +
+            String(Math.abs(value) % 100).padStart(2, "0")
+          : fmt(value, 0, true);
       const signedUSD = (value) => (value > 0 ? "+" : "") + exactUSD(value);
       const span = (data) => label(data[0].month) + " – " + label(data[data.length - 1].month);
       const coveredCount = (data) => data.filter((month) => month.covered).length;
@@ -1167,9 +1177,10 @@ month,region,collection,revenue,cost
         for (const g of groups) addBridgeRow($("driverRows"), g.name, g);
         addBridgeRow($("driverTotal"), "Total", overall);
       }
-      function saveReport(a, b, complete, currentCount, previousCount) {
+      function reportDocument(title) {
         // Keep all user-provided text in text nodes. Include no scripts or external resources.
-        const doc = document.implementation.createHTMLDocument("Margin • Sales performance");
+        const doc = document.implementation.createHTMLDocument("Margin • " + title);
+        doc.documentElement.lang = "en";
         const add = (tag, text, parent = doc.body) => {
           const node = doc.createElement(tag);
           node.textContent = text;
@@ -1196,7 +1207,11 @@ month,region,collection,revenue,cost
           doc.head,
         );
         add("strong", "Margin   /   " + $("source").textContent + "   /   USD");
-        add("h1", "Sales performance");
+        add("h1", title);
+        return { doc, add };
+      }
+      function saveReport(a, b, complete, currentCount, previousCount) {
+        const { doc, add } = reportDocument("Sales performance");
         add(
           "p",
           "Region: " +
@@ -1285,9 +1300,130 @@ month,region,collection,revenue,cost
         const minSales = Math.max(1, Number((BigInt(expenses) * 10000n + divisor - 1n) / divisor));
         return { base, proposed, goal, sales, cost, minSales, impact: bridge(proposed, base) };
       }
+      function saveScenario(plan) {
+        const { doc, add } = reportDocument("Gross profit scenario");
+        const { base, proposed, sales, cost, goal, impact, minSales } = plan;
+        const signedRate = (v) => (v > 0 ? "+" : "") + (v / 100).toFixed(2) + "%";
+        const count = selectedRows().filter((r) => r.month >= series[0].month).length;
+        add(
+          "style",
+          `
+    body{max-width:820px}
+    h1{letter-spacing:-1.5px;margin:17px 0 12px}
+    .lead{border-left:4px solid #2144de;padding:13px 18px;background:#f0f4ff;margin:20px 0}
+    .lead b{font-size:25px;letter-spacing:-.6px}
+    .lead p{margin-bottom:0}
+    footer{border-top:1px solid #dbe1ef;margin-top:22px;padding-top:12px;color:#445376;font-size:13px}
+    @media(max-width:650px){h1{font-size:34px}table{table-layout:fixed;white-space:normal;font-size:12px}th,td{padding:8px 3px}.lead b{font-size:20px}}
+    @media print{@page{margin:15mm}body{font-size:10pt;max-width:none}h1{font-size:26pt}h2{font-size:14pt;margin-top:15px}.lead{margin:12px 0}footer{font-size:9pt}table{width:100%}}
+  `,
+          doc.head,
+        );
+        add(
+          "p",
+          "Region: " +
+            ($("region").value || "All regions") +
+            " · Collection: " +
+            (selected || "All collections"),
+        );
+        add(
+          "p",
+          span(series) +
+            " · " +
+            count +
+            " source rows · " +
+            coveredCount(series) +
+            "/" +
+            series.length +
+            " months covered",
+        );
+        const lead = add("div", "");
+        lead.className = "lead";
+        add("b", signedUSD(impact.change) + " change in gross profit", lead);
+        add(
+          "p",
+          "Sales " +
+            signedRate(sales) +
+            " · Cost of goods " +
+            signedRate(cost) +
+            " · Margin goal " +
+            goal / 100 +
+            "%",
+          lead,
+        );
+        const table = add("table", "", add("section", ""));
+        const head = table.createTHead().insertRow();
+        for (const title of ["Metric", "Baseline", "Proposed", "Change"]) add("th", title, head);
+        const body = table.createTBody();
+        for (const k of [0, 3, 1, 2]) {
+          const row = body.insertRow();
+          const delta =
+            k === 2 ? change(difference(proposed[k], base[k], k), k) : signedUSD(proposed[k] - base[k]);
+          for (const value of [
+            metrics[k] || "Cost of goods",
+            fmt(base[k], k, true),
+            fmt(proposed[k], k, true),
+            delta,
+          ])
+            row.insertCell().textContent = value;
+        }
+        add("h2", "Profit reconciliation");
+        add(
+          "p",
+          "Baseline gross profit " +
+            exactUSD(base[1]) +
+            " · Revenue effect " +
+            signedUSD(impact.revenue) +
+            " · Cost effect " +
+            signedUSD(impact.cost) +
+            " · Proposed gross profit " +
+            exactUSD(proposed[1]) +
+            ".",
+        );
+        add("p", "An increase in cost reduces profit by the same amount.");
+        add("h2", "Sales required");
+        add(
+          "p",
+          "Gross break-even sales equal projected cost of goods at " +
+            exactUSD(proposed[3]) +
+            ". For a " +
+            goal / 100 +
+            "% margin, sales must reach " +
+            exactUSD(minSales) +
+            ".",
+        );
+        add(
+          "strong",
+          minSales > proposed[0]
+            ? exactUSD(minSales - proposed[0]) + " more in sales needed."
+            : "Goal met with " + exactUSD(proposed[0] - minSales) + " in sales above the threshold.",
+        );
+        add("h2", "Assumptions");
+        add(
+          "p",
+          "Sales and cost of goods change independently over the baseline period. Each projected total rounds to the nearest cent, halves up. No volume response, overhead or taxes are modeled.",
+        );
+        add(
+          "p",
+          "Required sales hold proposed costs fixed, dividing by one minus the target margin and rounding up to the next cent. Sales must be positive. A dash marks an undefined margin or comparison. Margin changes are in percentage points (pp).",
+        );
+        add(
+          "footer",
+          "Generated " +
+            new Date().toISOString().slice(0, 10) +
+            " UTC · Margin · AI-assisted demonstration. This illustration uses the selected rows only. Coverage checks cannot verify every transaction.",
+        );
+        saveBlob(
+          "<!doctype html>" + doc.documentElement.outerHTML,
+          "text/html",
+          "margin-scenario-" + monthKey(series[series.length - 1].month) + ".html",
+        );
+      }
       function computePlan() {
         const rates = fields.map(basisPoints);
         const invalid = rates.includes(null);
+        $("savePlan").disabled = invalid;
+        $("savePlan").onclick = null;
         $("planResults").hidden = invalid;
         $("planError").hidden = !invalid;
         if (invalid) {
@@ -1296,6 +1432,7 @@ month,region,collection,revenue,cost
           return;
         }
         const plan = model(baseline, ...rates);
+        $("savePlan").onclick = () => saveScenario(plan);
         const { proposed, impact, goal, minSales } = plan;
         $("planDelta").textContent = signedUSD(impact.change) + " gross profit";
         $("planDelta").className = "change " + tone(impact.change);

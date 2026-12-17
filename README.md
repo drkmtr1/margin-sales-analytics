@@ -1,10 +1,32 @@
 # Margin · Sales performance
 
-Revenue rose **23.3%** while gross margin slipped **2.3 percentage points** in this synthetic furniture business. Margin lets a manager trace that divergence across collections, regions and months, then export the rows behind the figures.
+Sales rose 23.3%, but gross margin fell 2.3 percentage points. Which product line should the team look at first?
 
-**[Try the live demo ↗](https://drkmtr1.github.io/margin-sales-analytics/)**  ·  [View source](index.html)  ·  [Inspect tests](test.py)
+**[Try the live demo](https://drkmtr1.github.io/margin-sales-analytics/)** · **[See the sample scenario report](https://drkmtr1.github.io/margin-sales-analytics/example.html)** · [Source](index.html) · [Tests](test.py)
+
+Select **Explore Seating** to see the margin change for one collection. Return to all collections and open the scenario planner to model a 5% sales increase alongside a 2% cost increase.
+
+The example projects a $46,817.08 increase in gross profit under those assumptions. It uses synthetic furniture sales.
+
+*AI-assisted portfolio demo using synthetic data. Files are processed in your browser.*
 
 [![Margin sales dashboard with a year-over-year trend and ranked collection breakdown](preview.webp)](https://drkmtr1.github.io/margin-sales-analytics/)
+
+## Investigate a margin change
+
+The blue insight compares sales and cost growth. **Explore** opens the collection with the largest dollar change in the same direction as the overall margin shift, measured against its own prior gross margin on current sales. **All collections** restores the original chart metric. This calculation isolates the collection’s margin shift. Changes in the product mix can also affect the overall margin, so use the profit table below to reconcile dollar changes. The shortcut only appears when a matching collection has positive revenue in both periods and coverage is complete.
+
+## Plan a scenario
+
+Choose **Plan a scenario** to apply independent percentage changes to sales and total cost of goods in the current selection. Compare a sales increase, cost pressure, or cost savings, then change the inputs. Each opening starts at +5% sales, +2% cost and a 40% target. Inputs accept −100% through +100% changes and a 0–95% goal to two decimal places. This exercise requires complete current-period coverage. The planner leaves the baseline and raw CSV export unchanged.
+
+Projected sales and costs round separately to the nearest cent, with halves up. Gross break-even equals projected cost. The goal holds projected costs fixed and rounds required sales up to the next cent, with a one-cent minimum because margin needs positive sales. No overhead, taxes or demand response are modeled. The planner is a sensitivity calculation, not a forecast.
+
+## Share a decision brief
+
+Inside the planner, **Save scenario** downloads script-free HTML. The report shows the selected region and collection, date range, source type and row count, assumptions, rounded baseline and proposed values, changes and margin goal. A profit reconciliation separates the effects of revenue and cost changes. Open the file in a browser to print it or save a PDF. Check imported labels before sharing.
+
+For the synthetic default, +5% sales and +2% costs imply $61,772.50 in extra revenue and $14,955.42 in extra cost. Gross profit increases by **$46,817.08** to **$534,496.08**. The planner calculates the 40% margin threshold at $1,271,210.70 in sales.
 
 ## Try it
 
@@ -44,7 +66,7 @@ Every region and collection pair seen in either window must appear each month fo
 
 **Inspect gaps** lists missing or partial months. Totals use the rows available. Trend lines skip incomplete months, and year-over-year period changes and the profit breakdown are withheld until both windows are complete. Monthly changes require both individual months to be covered. A zero-revenue month has no margin. Headline USD amounts round to whole dollars except for nonzero sub-dollar values. The monthly table and summary preserve cents.
 
-This AI-assisted demonstration uses generated example data. It has no backend, accounting integration, login or persistent storage. Reloading the page clears imports. Downloaded files remain on your device.
+The app has no backend, accounting integration, login or persistent storage. Reloading the page clears imports. Downloaded files remain on your device.
 
 ## Browser tests
 
@@ -56,4 +78,4 @@ python -m playwright install chromium
 python test.py
 ```
 
-Set the optional environment variable `CHROMIUM_PATH` to use an existing Chromium executable. Tests independently reconcile the profit table against exported rows, simulate missing months and partial collections, reopen the HTML report with untrusted labels, and check filters, quoted input, sub-dollar losses, zero revenue, invalid file recovery and layout widths from 320 to 1400 pixels.
+Set the optional environment variable `CHROMIUM_PATH` to use an existing Chromium executable. Tests verify reversible drill-in, preset and invalid scenarios, zero-sales handling, margin goals and standalone scenario reports. They independently reconcile the profit table against exported rows, simulate missing months and partial collections, reopen the HTML report with untrusted labels, and check filters, quoted input, sub-dollar losses, zero revenue, invalid file recovery and layout widths from 320 to 1400 pixels.
